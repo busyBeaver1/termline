@@ -91,7 +91,7 @@ typedef struct {
 // stores current terminal mode info into `*mode` (nullable)
 int term_set_raw(FILE *in, FILE *out, term_mode_t *mode);
 
-// restore termonal mode from term_mode_t
+// restore terminal mode from term_mode_t
 // return -1 on error, otherwsise 0
 int term_restore_mode(FILE *in, FILE *out, term_mode_t *mode);
 
@@ -175,7 +175,9 @@ int tu_case_len(const char *src, int len, int _case);
 // _case - TU_CASE_UPPER or TU_CASE_LOWER
 // movables - indices into src that get modified to point to respective places in dst
 // nm - count of movables
-int tu_case(char *dst, const char *src, int len, int _case, int *movables, int nm);
+// inv_movables - same as movables but in reverse (dst to src)
+// nim - count of inv_movables
+int tu_case(char *dst, const char *src, int len, int _case, int *movables, int nm, int *inv_movables, int nim);
 
 // wcwidth implementation for windows; copies the behavior of wcwidth from the co-named python package
 // POSIX has regular locale-dependent wcwidth
@@ -1400,13 +1402,14 @@ int tu_case_len(const char *src, int len, int _case) {
     return l;
 }
 
-int tu_case(char *dst, const char *src, int len, int _case, int *movables, int nm) {
-    bool *moved_flags = malloc(sizeof(bool) * nm);
+int tu_case(char *dst, const char *src, int len, int _case, int *movables, int nm, int *inv_movables, int nim) {
+    bool *moved_flags = calloc(nm + nim, sizeof(bool));
+    bool *inv_moved_flags = moved_flags + nm;
     char *_dst = dst;
     for(const char *s = src; s < src + len;) {
         char *d = dst;
         uint32_t c;
-        char *s_ = tu_step_utf8_cp((char*)s, src + len - s, &c);
+        const char *s_ = tu_step_utf8_cp((char*)s, src + len - s, &c);
         if(s_ == s) { *(dst ++) = *s; s_ ++; goto cnt; }
         uint32_x3_t r = tu_case_cp(c, _case);
         for(int i = 0; i < r.len; i ++) dst = tu_write_utf8_cp(dst, r.s[i]);
@@ -1417,11 +1420,19 @@ int tu_case(char *dst, const char *src, int len, int _case, int *movables, int n
                 moved_flags[i] = true;
             }
         }
+        for(int i = 0; i < nim; i ++) {
+            if(d - _dst <= inv_movables[i] && inv_movables[i] < dst - _dst && !inv_moved_flags[i]) {
+                inv_movables[i] = s - src;
+                inv_moved_flags[i] = true;
+            }
+        }
         s = s_;
     }
-    for(int i = 0; i < nm; i ++) {
-        if(!moved_flags[i] && movables[i] >= len) movables[i] += dst - _dst - len;
-    }
+    int delta = dst - _dst - len;
+    for(int i = 0; i < nm; i ++)
+        if(!moved_flags[i] && movables[i] >= len) movables[i] += delta;
+    for(int i = 0; i < nim; i ++)
+        if(!inv_moved_flags[i] && inv_movables[i] >= dst - _dst) inv_movables[i] -= delta;
     free(moved_flags);
     return dst - _dst;
 }
@@ -2231,7 +2242,7 @@ int tl_case(termline_t *line, int at, int len, int _case) {
     memmove(_s + len_, _s + s.len, line->s + line->len - _s - s.len);
     line->len += len_ - len;
     int ptrs[] = { line->s + line->cursor - _s, line->s + line->mark - _s };
-    tu_case(_s, s.s, s.len, _case, ptrs, 2);
+    tu_case(_s, s.s, s.len, _case, ptrs, 2, NULL, 0);
     line->cursor = _s + ptrs[0] - line->s;
     line->mark = _s + ptrs[1] - line->s;
     free(s.s);
