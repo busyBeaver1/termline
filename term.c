@@ -3044,6 +3044,7 @@ void tl_interact(termline_t *line) {
     line->preview.len = 0;
     for(int i = 0; i < line->tab_compls.len; i ++) free(line->tab_compls.p[i].s);
     line->tab_compls.len = 0;
+    line->highlights.len = 0;
     line->hist_search = 0;
     line->raw_insert = false;
     tl_lh_clear(line);
