@@ -84,7 +84,7 @@ typedef struct {
 } tu_cstr_t;
 
 // construct one out of string literal
-#define tu_str(lit) (tu_cstr_t){ .s = (char*)lit, .len = sizeof(lit) - 1 }
+#define tu_str(lit) (tu_cstr_t){ .s = (char*)(lit ""), .len = sizeof(lit) - 1 }
 
 // put terminal into raw mode
 // returns 0 on success, -1 on error
@@ -379,7 +379,7 @@ typedef struct {
     unsigned int prio; // smaller go first; non-negative only
 } tu_color_t;
 
-#define tu_color(lit, _at, _prio) (tu_color_t){ .s = (char*)lit, .len = sizeof(lit) - 1, .at = _at, .prio = _prio }
+#define tu_color(lit, _at, _prio) (tu_color_t){ .s = (char*)(lit ""), .len = sizeof(lit) - 1, .at = _at, .prio = _prio }
 
 tu_implement_arr_struct(tu_color_arr, tu_color_t)
 void tu_color_arr_append(tu_color_arr_t *arr, tu_color_t *cont, int len); // append len colors from `cont` to `arr`
@@ -871,7 +871,7 @@ static void str_sovereign(str_t *s) {
     s->s = new_s;
 }
 
-#define str_append_lit(dst, s_literal) str_append(dst, s_literal, sizeof(s_literal) - 1)
+#define str_append_lit(dst, s_literal) str_append(dst, s_literal "", sizeof(s_literal) - 1)
 
 typedef struct tu_str_arr_s str_arr_t;
 tu_implement_arr_functions(str_arr, str_t, static)
